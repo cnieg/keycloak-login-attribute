@@ -4,6 +4,7 @@ import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.authentication.authenticators.browser.AbstractUsernameFormAuthenticator;
 import org.keycloak.authentication.authenticators.resetcred.ResetCredentialChooseUser;
+import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
 import org.keycloak.events.Details;
 import org.keycloak.events.Errors;
 import org.keycloak.events.EventBuilder;
@@ -64,6 +65,15 @@ public class ResetCredentialAttributeChooseUser extends ResetCredentialChooseUse
 
         username = username.trim();
 
+        if (AuthenticatorUtils.isUsernameTooLong(username)) {
+            event.error(Errors.USER_NOT_FOUND);
+            Response challenge = context.form()
+                    .addError(new FormMessage(Validation.FIELD_USERNAME, Messages.INVALID_USER))
+                    .createPasswordReset();
+            context.failureChallenge(AuthenticationFlowError.INVALID_USER, challenge);
+            return;
+        }
+
         RealmModel realm = context.getRealm();
         UserModel user = context.getSession().users().getUserByUsername(realm, username);
         if (user == null && realm.isLoginWithEmailAllowed() && username.contains("@")) {
@@ -78,18 +88,23 @@ public class ResetCredentialAttributeChooseUser extends ResetCredentialChooseUse
 
         // we don't want people guessing usernames, so if there is a problem, just continue, but don't set the user
         // a null user will notify further executions, that this was a failure.
+        boolean userInvalid = user == null || !user.isEnabled();
         if (user == null) {
             event.clone()
                     .detail(Details.USERNAME, username)
                     .error(Errors.USER_NOT_FOUND);
-            context.clearUser();
-        } else if (!user.isEnabled()) {
+        } else if (userInvalid) {
             event.clone()
                     .detail(Details.USERNAME, username)
                     .user(user).error(Errors.USER_DISABLED);
-            context.clearUser();
         } else {
+            context.getAuthenticationSession().setAuthNote(RESET_CREDENTIAL_USER_CHOSEN, "true");
             context.setUser(user);
+        }
+
+        if (userInvalid && context.getUser() != null) {
+            context.forkWithSuccessMessage(new FormMessage(Messages.EMAIL_SENT));
+            return;
         }
 
         context.success();

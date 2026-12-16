@@ -48,8 +48,11 @@ class KeycloakLoginAttributeProviderTest {
         org.testcontainers.Testcontainers.exposeHostPorts(SMTP_PORT);
     }
 
+    private static final String KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak:"
+            + System.getProperty("keycloak.version", "26.8.3");
+
     @Container
-    private static final KeycloakContainer KEYCLOAK_CONTAINER = new KeycloakContainer()
+    private static final KeycloakContainer KEYCLOAK_CONTAINER = new KeycloakContainer(KEYCLOAK_IMAGE)
             .withAdminUsername("admin")
             .withAdminPassword("admin")
             .withDefaultProviderClasses()

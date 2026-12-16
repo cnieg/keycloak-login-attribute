@@ -4,8 +4,10 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
+import org.keycloak.authentication.AuthenticationFlowException;
 import org.keycloak.authentication.authenticators.browser.AbstractUsernameFormAuthenticator;
 import org.keycloak.authentication.authenticators.browser.UsernamePasswordForm;
+import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
 import org.keycloak.events.Details;
 import org.keycloak.events.Errors;
 import org.keycloak.models.KeycloakSession;
@@ -71,13 +73,8 @@ public class AttributeUsernamePasswordForm extends UsernamePasswordForm {
         if (!enabledUser(context, user)) {
             return false;
         }
-        String rememberMe = inputData.getFirst("rememberMe");
-        boolean remember = context.getRealm().isRememberMe() && rememberMe != null && rememberMe.equalsIgnoreCase("on");
-        if (remember) {
-            context.getAuthenticationSession().setAuthNote(Details.REMEMBER_ME, "true");
-            context.getEvent().detail(Details.REMEMBER_ME, "true");
-        } else {
-            context.getAuthenticationSession().removeAuthNote(Details.REMEMBER_ME);
+        if (!isUserAlreadySetBeforeUsernamePasswordAuth(context)) {
+            AuthenticatorUtils.processRememberMe(context, inputData);
         }
         context.setUser(user);
         return true;
@@ -91,7 +88,6 @@ public class AttributeUsernamePasswordForm extends UsernamePasswordForm {
             return user;
         } else {
             // Normal login. In this case this authenticator is supposed to establish identity of the user from the provided username
-            context.clearUser();
             return getAttributeUserFromForm(context, inputData);
         }
     }
@@ -107,6 +103,13 @@ public class AttributeUsernamePasswordForm extends UsernamePasswordForm {
 
         // remove leading and trailing whitespace
         username = username.trim();
+
+        if (AuthenticatorUtils.isUsernameTooLong(username)) {
+            context.getEvent().error(Errors.USER_NOT_FOUND);
+            Response challengeResponse = challenge(context, getDefaultChallengeMessage(context), FIELD_USERNAME);
+            context.failureChallenge(AuthenticationFlowError.INVALID_USER, challengeResponse);
+            return null;
+        }
 
         context.getEvent().detail(Details.USERNAME, username);
         context.getAuthenticationSession().setAuthNote(AbstractUsernameFormAuthenticator.ATTEMPTED_USERNAME, username);
@@ -130,6 +133,12 @@ public class AttributeUsernamePasswordForm extends UsernamePasswordForm {
                 setDuplicateUserChallenge(context, Errors.USERNAME_IN_USE, Messages.USERNAME_EXISTS, AuthenticationFlowError.INVALID_USER);
             }
             return user;
+        }
+
+        UserModel authenticatedUser = context.getUser();
+        boolean userConflict = user != null && authenticatedUser != null && !authenticatedUser.getId().equals(user.getId());
+        if (userConflict) {
+            throw new AuthenticationFlowException(AuthenticationFlowError.USER_CONFLICT);
         }
 
         testInvalidUser(context, user);

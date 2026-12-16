@@ -129,9 +129,6 @@ public final class AttributeUsernamePasswordOptionalForm extends AttributeUserna
         Response challengeResponse = challenge(context, Messages.INVALID_PASSWORD, FIELD_PASSWORD);
         context.failureChallenge(AuthenticationFlowError.INVALID_CREDENTIALS, challengeResponse);
 
-        if (clearUser) {
-            context.clearUser();
-        }
         return true;
     }
 }
