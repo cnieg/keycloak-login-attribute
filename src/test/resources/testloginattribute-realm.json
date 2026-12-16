@@ -447,6 +447,120 @@
     "realmRoles" : [ "default-roles-testloginattribute" ],
     "notBefore" : 0,
     "groups" : [ ]
+  }, {
+    "createdTimestamp" : 1693995867707,
+    "username" : "optvaliduser",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : true,
+    "firstName" : "Opt",
+    "lastName" : "Valid",
+    "email" : "opt.valid@fake.mail",
+    "attributes" : {
+      "idAttribute" : [ "SHOULDBEOKOPTVALID" ]
+    },
+    "credentials" : [ {
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1693995906351,
+      "secretData" : "{\"value\":\"ikKfMrlVcOfVKB+P09Fw+af+yelgHU+wQKmmHTCoaeI=\",\"salt\":\"v4mVcUugSFf/zI6dxQ3cuQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-testloginattribute" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "createdTimestamp" : 1693995867707,
+    "username" : "optlockuser",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : true,
+    "firstName" : "Opt",
+    "lastName" : "Lock",
+    "email" : "opt.lock@fake.mail",
+    "attributes" : {
+      "idAttribute" : [ "SHOULDBEOKOPTLOCK" ]
+    },
+    "credentials" : [ {
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1693995906351,
+      "secretData" : "{\"value\":\"ikKfMrlVcOfVKB+P09Fw+af+yelgHU+wQKmmHTCoaeI=\",\"salt\":\"v4mVcUugSFf/zI6dxQ3cuQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-testloginattribute" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "createdTimestamp" : 1693995867707,
+    "username" : "disableduser",
+    "enabled" : false,
+    "totp" : false,
+    "emailVerified" : true,
+    "firstName" : "Disabled",
+    "lastName" : "User",
+    "email" : "disabled.user@fake.mail",
+    "attributes" : {
+      "idAttribute" : [ "SHOULDBEOKDISABLED" ]
+    },
+    "credentials" : [ {
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1693995906351,
+      "secretData" : "{\"value\":\"ikKfMrlVcOfVKB+P09Fw+af+yelgHU+wQKmmHTCoaeI=\",\"salt\":\"v4mVcUugSFf/zI6dxQ3cuQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-testloginattribute" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "createdTimestamp" : 1693995867707,
+    "username" : "nopassuser",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : true,
+    "firstName" : "NoPass",
+    "lastName" : "User",
+    "email" : "nopass.user@fake.mail",
+    "attributes" : {
+      "idAttribute" : [ "SHOULDBEOKNOPASS" ]
+    },
+    "credentials" : [ ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-testloginattribute" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "createdTimestamp" : 1693995867707,
+    "username" : "emptyattruser",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : true,
+    "firstName" : "EmptyAttr",
+    "lastName" : "User",
+    "email" : "empty.attr@fake.mail",
+    "attributes" : {
+      "idAttribute" : [ "" ]
+    },
+    "credentials" : [ {
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1693995906351,
+      "secretData" : "{\"value\":\"ikKfMrlVcOfVKB+P09Fw+af+yelgHU+wQKmmHTCoaeI=\",\"salt\":\"v4mVcUugSFf/zI6dxQ3cuQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-testloginattribute" ],
+    "notBefore" : 0,
+    "groups" : [ ]
   } ],
   "scopeMappings" : [ {
     "clientScope" : "offline_access",
@@ -649,6 +763,39 @@
         "jsonType.label" : "String"
       }
     } ],
+    "defaultClientScopes" : [ "web-origins", "acr", "profile", "roles", "email" ],
+    "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
+  }, {
+    "id" : "b1111111-1111-4111-8111-111111111111",
+    "clientId" : "optional-password-client",
+    "name" : "Optional Password Test Client",
+    "rootUrl" : "${authBaseUrl}",
+    "baseUrl" : "/realms/testloginattribute/account/",
+    "surrogateAuthRequired" : false,
+    "enabled" : true,
+    "alwaysDisplayInConsole" : false,
+    "clientAuthenticatorType" : "client-secret",
+    "redirectUris" : [ "/realms/testloginattribute/account/*" ],
+    "webOrigins" : [ ],
+    "notBefore" : 0,
+    "bearerOnly" : false,
+    "consentRequired" : false,
+    "standardFlowEnabled" : true,
+    "implicitFlowEnabled" : false,
+    "directAccessGrantsEnabled" : false,
+    "serviceAccountsEnabled" : false,
+    "publicClient" : true,
+    "frontchannelLogout" : false,
+    "protocol" : "openid-connect",
+    "attributes" : {
+      "post.logout.redirect.uris" : "+",
+      "pkce.code.challenge.method" : "S256"
+    },
+    "authenticationFlowBindingOverrides" : {
+      "browser" : "a1111111-1111-4111-8111-111111111111"
+    },
+    "fullScopeAllowed" : false,
+    "nodeReRegistrationTimeout" : 0,
     "defaultClientScopes" : [ "web-origins", "acr", "profile", "roles", "email" ],
     "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
   } ],
@@ -1383,6 +1530,51 @@
       "userSetupAllowed" : false
     } ]
   }, {
+    "id" : "a1111111-1111-4111-8111-111111111111",
+    "alias" : "Optional Password Browser",
+    "description" : "Two-step browser flow using AttributeUsernamePasswordOptionalForm + PasswordOnceForm",
+    "providerId" : "basic-flow",
+    "topLevel" : true,
+    "builtIn" : false,
+    "authenticationExecutions" : [ {
+      "authenticator" : "auth-cookie",
+      "authenticatorFlow" : false,
+      "requirement" : "ALTERNATIVE",
+      "priority" : 10,
+      "autheticatorFlow" : false,
+      "userSetupAllowed" : false
+    }, {
+      "authenticatorFlow" : true,
+      "requirement" : "ALTERNATIVE",
+      "priority" : 20,
+      "autheticatorFlow" : true,
+      "flowAlias" : "Optional Password Forms",
+      "userSetupAllowed" : false
+    } ]
+  }, {
+    "id" : "a2222222-2222-4222-8222-222222222222",
+    "alias" : "Optional Password Forms",
+    "description" : "Attribute username with optional password followed by PasswordOnceForm",
+    "providerId" : "basic-flow",
+    "topLevel" : false,
+    "builtIn" : false,
+    "authenticationExecutions" : [ {
+      "authenticatorConfig" : "attributelogin-opt",
+      "authenticator" : "attribute-username-password-opt-form",
+      "authenticatorFlow" : false,
+      "requirement" : "REQUIRED",
+      "priority" : 10,
+      "autheticatorFlow" : false,
+      "userSetupAllowed" : false
+    }, {
+      "authenticator" : "auth-password-once-form",
+      "authenticatorFlow" : false,
+      "requirement" : "REQUIRED",
+      "priority" : 20,
+      "autheticatorFlow" : false,
+      "userSetupAllowed" : false
+    } ]
+  }, {
     "id" : "18e2f02f-ffa1-429a-a390-96bca333fbef",
     "alias" : "Copy of reset credentials",
     "description" : "Reset credentials for a user if they forgot their password or something",
@@ -1842,6 +2034,13 @@
   "authenticatorConfig" : [ {
     "id" : "d496eadf-4d4e-4c95-9566-4e7d3d2fb5db",
     "alias" : "attributelogin",
+    "config" : {
+      "login.attribute.key" : "idAttribute",
+      "login.attribute.regex" : "[A-Z]*"
+    }
+  }, {
+    "id" : "c1111111-1111-4111-8111-111111111111",
+    "alias" : "attributelogin-opt",
     "config" : {
       "login.attribute.key" : "idAttribute",
       "login.attribute.regex" : "[A-Z]*"

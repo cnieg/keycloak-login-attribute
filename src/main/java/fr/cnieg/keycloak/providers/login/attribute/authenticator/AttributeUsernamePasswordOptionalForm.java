@@ -1,33 +1,36 @@
 package fr.cnieg.keycloak.providers.login.attribute.authenticator;
 
-import org.jboss.logging.Logger;
-import java.util.Objects;
-
+import jakarta.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.Response;
+import org.keycloak.WebAuthnConstants;
 import org.keycloak.authentication.AuthenticationFlowContext;
-import org.keycloak.authentication.AuthenticationFlowError;
-import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator;
-import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext;
+import org.keycloak.authentication.authenticators.resetcred.ResetCredentialChooseUser;
 import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
+import org.keycloak.events.Errors;
 import org.keycloak.forms.login.LoginFormsProvider;
-import org.keycloak.models.IdentityProviderModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.UserCredentialModel;
 import org.keycloak.models.UserModel;
-import org.keycloak.models.utils.FormMessage;
+import org.keycloak.models.credential.PasswordCredentialModel;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.services.managers.AuthenticationManager;
+import org.keycloak.services.managers.BruteForceProtector;
 import org.keycloak.services.messages.Messages;
 import org.keycloak.sessions.AuthenticationSessionModel;
-import org.keycloak.events.Errors;
 
-import jakarta.ws.rs.core.MultivaluedMap;
-import jakarta.ws.rs.core.Response;
-import static org.keycloak.services.validation.Validation.FIELD_PASSWORD;
+import java.util.Collections;
 
 public final class AttributeUsernamePasswordOptionalForm extends AttributeUsernamePasswordForm {
 
-    private static final Logger logger = Logger.getLogger(AttributeUsernamePasswordOptionalForm.class);
-
+    /**
+     * Auth note binding a validated password in this step to the exact user ID it was validated for.
+     */
+    public static final String PASSWORD_VALIDATED_USER_ID = "ATTRIBUTE_PASSWORD_VALIDATED_USER_ID";
+    /**
+     * Auth note indicating an optional password submitted in this step was invalid for the given user ID,
+     * so {@link PasswordOnceForm} can display the invalid password error on fallthrough.
+     */
+    public static final String PASSWORD_VALIDATION_FAILED_USER_ID = "ATTRIBUTE_PASSWORD_VALIDATION_FAILED_USER_ID";
 
     public AttributeUsernamePasswordOptionalForm() {
         super();
@@ -39,12 +42,64 @@ public final class AttributeUsernamePasswordOptionalForm extends AttributeUserna
 
     @Override
     public void authenticate(AuthenticationFlowContext context) {
-        if (context.getUser() != null) {
-            // We can skip the form when user is re-authenticating.
+        AuthenticationSessionModel authSession = context.getAuthenticationSession();
+        authSession.removeAuthNote(PASSWORD_VALIDATED_USER_ID);
+        authSession.removeAuthNote(PASSWORD_VALIDATION_FAILED_USER_ID);
+        if ("true".equals(authSession.getAuthNote(ResetCredentialChooseUser.RESET_CREDENTIAL_USER_CHOSEN))) {
+            resetFlow(context);
+            return;
+        }
+        if (context.getUser() != null && !hasLinkedBrokers(context)) {
+            // We can skip the form when user is re-authenticating without linked brokers.
             context.success();
             return;
         }
         super.authenticate(context);
+    }
+
+    @Override
+    public void action(AuthenticationFlowContext context) {
+        MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
+        if (formData.containsKey("cancel")) {
+            context.cancelLogin();
+            return;
+        }
+        if (webauthnAuth != null && webauthnAuth.isPasskeysEnabled()
+                && (formData.containsKey(WebAuthnConstants.AUTHENTICATOR_DATA) || formData.containsKey(WebAuthnConstants.ERROR))) {
+            webauthnAuth.action(context);
+            return;
+        }
+        if (!validateForm(context, formData)) {
+            return;
+        }
+        UserModel user = context.getUser();
+        String validatedUserId = context.getAuthenticationSession().getAuthNote(PASSWORD_VALIDATED_USER_ID);
+        if (user != null && user.getId().equals(validatedUserId)) {
+            context.success(PasswordCredentialModel.TYPE);
+        } else {
+            context.success();
+        }
+    }
+
+    @Override
+    public boolean validateUserAndPassword(AuthenticationFlowContext context, MultivaluedMap<String, String> inputData) {
+        AuthenticationSessionModel authSession = context.getAuthenticationSession();
+        authSession.removeAuthNote(PASSWORD_VALIDATED_USER_ID);
+        authSession.removeAuthNote(PASSWORD_VALIDATION_FAILED_USER_ID);
+        authSession.removeAuthNote(AuthenticationManager.PASSWORD_VALIDATED);
+
+        UserModel user = getAttributeUser(context, inputData);
+        if (user == null) {
+            return false;
+        }
+        // Check brute-force lockout and account enabled status once BEFORE validating password
+        // so disabled/locked accounts can never leave password-validated notes on the session
+        // and wrong autofilled passwords do not race with async brute-force lockout updates.
+        if (!enabledUser(context, user)) {
+            return false;
+        }
+        validateOptionalPassword(context, user, inputData);
+        return setAuthenticatedUser(context, user, inputData);
     }
 
     @Override
@@ -58,12 +113,46 @@ public final class AttributeUsernamePasswordOptionalForm extends AttributeUserna
             return false;
         }
 
-        if (user.credentialManager().isValid(UserCredentialModel.password(password))) {
-            context.getAuthenticationSession().setAuthNote(AuthenticationManager.PASSWORD_VALIDATED, "true");
-            return true;
+        validateOptionalPassword(context, user, inputData);
+        return true;
+    }
+
+    private void validateOptionalPassword(AuthenticationFlowContext context, UserModel user, MultivaluedMap<String, String> inputData) {
+        String password = inputData.getFirst(CredentialRepresentation.PASSWORD);
+        if (password == null || password.isEmpty()) {
+            return;
         }
 
-        return badPasswordHandler(context, user, clearUser);
+        // Do not penalize passwordless/IdP-only accounts with password brute-force failures;
+        // run a dummy hash to avoid exposing whether the account has a password credential.
+        if (!user.credentialManager().isConfiguredFor(PasswordCredentialModel.TYPE)) {
+            AuthenticatorUtils.dummyHash(context);
+            return;
+        }
+
+        if (user.credentialManager().isValid(UserCredentialModel.password(password))) {
+            AuthenticationSessionModel authSession = context.getAuthenticationSession();
+            authSession.setAuthNote(PASSWORD_VALIDATED_USER_ID, user.getId());
+            authSession.setAuthNote(AuthenticationManager.PASSWORD_VALIDATED, "true");
+            return;
+        }
+
+        // Fall through to PasswordOnceForm on wrong autofilled password, while still logging
+        // the failed attempt, notifying Keycloak's brute-force protector, and surfacing the error on PasswordOnceForm.
+        context.getAuthenticationSession().setAuthNote(PASSWORD_VALIDATION_FAILED_USER_ID, user.getId());
+        context.getEvent().clone().user(user).error(Errors.INVALID_USER_CREDENTIALS);
+        if (context.getRealm().isBruteForceProtected()) {
+            BruteForceProtector protector = context.getProtector();
+            if (protector != null) {
+                protector.failedLogin(
+                        context.getRealm(),
+                        user,
+                        context.getConnection(),
+                        context.getUriInfo(),
+                        Collections.singleton(PasswordCredentialModel.TYPE)
+                );
+            }
+        }
     }
 
     @Override
@@ -76,38 +165,6 @@ public final class AttributeUsernamePasswordOptionalForm extends AttributeUserna
     }
 
     @Override
-    protected Response challenge(AuthenticationFlowContext context, String error, String field) {
-        if (isConditionalPasskeysEnabled(context.getUser())) {
-            // setup webauthn data when possible
-            webauthnAuth.fillContextForm(context);
-        }
-
-        LoginFormsProvider form = context.form()
-                .setExecution(context.getExecution().getId());
-
-        AuthenticationSessionModel authenticationSession = context.getAuthenticationSession();
-
-        if (Boolean.parseBoolean(authenticationSession.getAuthNote(USERNAME_HIDDEN))) {
-            // if username is hidden, shown errors in the password field instead
-            field = FIELD_PASSWORD;
-        }
-
-        if (error != null) {
-            if (field != null) {
-                form.addError(new FormMessage(field, error));
-            } else {
-                form.setError(error);
-            }
-        }
-
-        if (context.getError() == AuthenticationFlowError.INVALID_CREDENTIALS) {
-            return form.createLoginUsernamePassword();
-        }
-
-        return createLoginForm(form);
-    }
-
-    @Override
     protected Response createLoginForm(LoginFormsProvider form) {
         return form.createLoginUsername();
     }
@@ -117,18 +174,5 @@ public final class AttributeUsernamePasswordOptionalForm extends AttributeUserna
         if (context.getRealm().isLoginWithEmailAllowed())
             return Messages.INVALID_USERNAME_OR_EMAIL;
         return Messages.INVALID_USERNAME;
-    }
-
-    // Set up AuthenticationFlowContext error.
-    private boolean badPasswordHandler(AuthenticationFlowContext context, UserModel user, boolean clearUser) {
-        context.getEvent().user(user);
-        context.getEvent().error(Errors.INVALID_USER_CREDENTIALS);
-
-        AuthenticatorUtils.setupReauthenticationInUsernamePasswordFormError(context);
-
-        Response challengeResponse = challenge(context, Messages.INVALID_PASSWORD, FIELD_PASSWORD);
-        context.failureChallenge(AuthenticationFlowError.INVALID_CREDENTIALS, challengeResponse);
-
-        return true;
     }
 }

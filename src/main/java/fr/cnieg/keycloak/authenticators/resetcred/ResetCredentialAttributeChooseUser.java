@@ -54,6 +54,7 @@ public class ResetCredentialAttributeChooseUser extends ResetCredentialChooseUse
         EventBuilder event = context.getEvent();
         MultivaluedMap<String, String> formData = context.getHttpRequest().getDecodedFormParameters();
         String username = formData.getFirst("username");
+        username = username != null ? username.trim() : null;
         if (username == null || username.isEmpty()) {
             event.error(Errors.USERNAME_MISSING);
             Response challenge = context.form()
@@ -62,8 +63,6 @@ public class ResetCredentialAttributeChooseUser extends ResetCredentialChooseUse
             context.failureChallenge(AuthenticationFlowError.INVALID_USER, challenge);
             return;
         }
-
-        username = username.trim();
 
         if (AuthenticatorUtils.isUsernameTooLong(username)) {
             event.error(Errors.USER_NOT_FOUND);
